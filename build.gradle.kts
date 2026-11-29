@@ -65,6 +65,8 @@ sourceSets {
 tasks.register<JavaExec>("preview") {
     classpath = sourceSets["preview"].runtimeClasspath
     mainClass.set("com.tadone.PreviewKt")
+    // ./gradlew preview -Pshots=tasks,night-tasks renders only those shots
+    args((project.findProperty("shots") as String?)?.split(",") ?: emptyList<String>())
     environment("APPDATA", "/tmp/tadone-preview")
     jvmArgs("-Djava.awt.headless=true")
 }
@@ -80,4 +82,17 @@ tasks.register<JavaExec>("notifyCheck") {
     classpath = sourceSets["preview"].runtimeClasspath
     mainClass.set("com.tadone.NotifyCheckKt")
     environment("APPDATA", "/tmp/tadone-preview")
+}
+
+tasks.register<JavaExec>("parseCheck") {
+    classpath = sourceSets["preview"].runtimeClasspath
+    mainClass.set("com.tadone.ParseCheckKt")
+}
+
+// Regenerates tadone.png, tadone.ico, tadone-512.png and tadone-logo.svg from LogoGeometry
+tasks.register<JavaExec>("icons") {
+    classpath = sourceSets["preview"].runtimeClasspath
+    mainClass.set("com.tadone.IconGenKt")
+    workingDir = projectDir
+    jvmArgs("-Djava.awt.headless=true")
 }

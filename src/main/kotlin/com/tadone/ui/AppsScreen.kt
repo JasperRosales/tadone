@@ -5,15 +5,15 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Login
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.tadone.AppState
+import com.tadone.*
 import com.tadone.data.AppInfo
 import com.tadone.data.Apps
 import com.tadone.data.Db
@@ -31,38 +31,27 @@ fun AppsScreen(s: AppState) {
             when (group) { "All" -> true; "Connected" -> conns?.containsKey(a.slug) == true; else -> a.group == group }
     }
 
-    Column(Modifier.fillMaxSize().padding(28.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text("Apps", style = MaterialTheme.typography.displaySmall, color = Palette.Bark)
-                Text(
-                    if (conns == null) "Loading your connections…" else "${conns.size} connected · connect the tools you use for school",
-                    color = Palette.Olive,
-                )
-            }
-            ClayButton("Refresh", Icons.Rounded.Sync, Palette.Cream, Palette.Bark) { s.refreshConnections() }
+    Column(Modifier.fillMaxSize().padding(start = 28.dp, end = 28.dp, top = 24.dp)) {
+        ScreenTitle("Apps", if (conns == null) "Loading your connections…" else "${conns.size} connected. Connect the tools you use for school.") {
+            SoftButton("Refresh", Icons.Rounded.Sync) { s.refreshConnections() }
         }
         Spacer(Modifier.height(14.dp))
-        ClayField(query, { query = it }, "Search apps…", Modifier.widthIn(max = 420.dp).fillMaxWidth(),
-            leading = { Icon(Icons.Rounded.Search, null, tint = Palette.Olive) })
-        Spacer(Modifier.height(10.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            groups.forEach { g ->
-                val on = g == group
-                Text(g, style = MaterialTheme.typography.labelLarge, color = if (on) Color.White else Palette.Bark,
-                    modifier = Modifier.clay(if (on) Palette.Amber else Palette.Cream, 50.dp, if (on) 6.dp else 3.dp)
-                        .pressable { group = g }.padding(horizontal = 14.dp, vertical = 7.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            ClayField(query, { query = it }, "Search apps", Modifier.width(300.dp), leading = { Icon(Icons.Rounded.Search, null, tint = Tone.inkFaint, modifier = Modifier.size(18.dp)) })
+            Spacer(Modifier.width(12.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                groups.forEach { g -> Pill(g, g == group, if (g == "Connected") conns?.size else null) { group = g } }
             }
         }
         Spacer(Modifier.height(16.dp))
         if (Db.get(Keys.COMPOSIO_KEY).isBlank()) {
-            Text("Sign in to connect apps.", color = Palette.Bark)
-            Spacer(Modifier.height(8.dp))
-            ClayButton("Sign in", Icons.Rounded.Login) { s.signOut() }
+            EmptyState(Icons.Rounded.Apps, "Sign in to connect apps", "You're using Tadone offline. Signing in links Classroom, Drive, Docs and more.", Modifier.fillMaxWidth()) {
+                ClayButton("Sign in", Icons.AutoMirrored.Rounded.Login) { s.signOut() }
+            }
             return@Column
         }
-        LazyVerticalGrid(GridCells.Adaptive(250.dp), horizontalArrangement = Arrangement.spacedBy(14.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp), contentPadding = PaddingValues(bottom = 24.dp)) {
+        LazyVerticalGrid(GridCells.Adaptive(260.dp), horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(bottom = 110.dp, top = 2.dp, start = 2.dp, end = 2.dp)) {
             items(shown, key = { it.slug }) { a -> AppCard(s, a, conns?.containsKey(a.slug)) }
         }
     }
@@ -72,35 +61,33 @@ fun AppsScreen(s: AppState) {
 private fun AppCard(s: AppState, a: AppInfo, connected: Boolean?) {
     val brand = Color(a.color)
     val busyHere = a.slug in s.connecting
-    Tilt3D(maxDeg = 4f) {
-        Column(Modifier.fillMaxWidth().height(168.dp).clay(Palette.Paper, 24.dp, 10.dp).padding(18.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(42.dp).background(brand, RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) {
-                    Text(a.name.split(" ").last().take(1), color = Color.White, fontWeight = FontWeight.Black,
-                        style = MaterialTheme.typography.titleMedium)
-                }
-                Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(a.name, color = Palette.Bark, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                    Text(a.group, color = Palette.Olive, style = MaterialTheme.typography.labelSmall)
-                }
+    Column(Modifier.fillMaxWidth().height(158.dp).sheet(22.dp, if (connected == true) Tone.raised else Tone.sheet, if (connected == true) 4.dp else 1.dp,
+        if (connected == true) Tone.leaf.copy(.6f) else Tone.line).padding(16.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(40.dp).clay(brand, 13.dp, 3.dp), contentAlignment = Alignment.Center) {
+                Text(a.name.split(" ").last().take(1), color = Color.White, style = MaterialTheme.typography.titleLarge)
             }
-            Spacer(Modifier.height(10.dp))
-            Text(a.blurb, color = Palette.Bark.copy(.75f), style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                when {
-                    busyHere -> {
-                        ThinkingDots(Palette.Amber); Spacer(Modifier.width(8.dp))
-                        Text("Finish in your browser…", color = Palette.Bark, style = MaterialTheme.typography.labelSmall, modifier = Modifier.weight(1f))
-                        Text("Cancel", color = Palette.Amber, fontWeight = FontWeight.Bold, modifier = Modifier.pressable { s.cancelConnect(a.slug) })
-                    }
-                    connected == true -> {
-                        Chip("Connected", Palette.Olive); Spacer(Modifier.weight(1f))
-                        Text("Disconnect", color = Palette.Bark.copy(.7f), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge,
-                            modifier = Modifier.pressable { s.disconnectApp(a.slug) }.padding(6.dp))
-                    }
-                    else -> ClayButton("Connect", Icons.Rounded.Link, brand, enabled = connected != null) { s.connectApp(a.slug) }
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(a.name, color = Tone.ink, style = MaterialTheme.typography.titleSmall)
+                Text(a.group, color = Tone.inkFaint, style = MaterialTheme.typography.labelSmall)
+            }
+            if (connected == true) Icon(Icons.Rounded.CheckCircle, "Connected", tint = Tone.leaf, modifier = Modifier.size(20.dp))
+        }
+        Spacer(Modifier.height(10.dp))
+        Text(a.blurb, color = Tone.inkSoft, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            when {
+                busyHere -> {
+                    ThinkingDots(); Spacer(Modifier.width(8.dp))
+                    Text("Finish in your browser…", color = Tone.inkSoft, style = MaterialTheme.typography.labelMedium, modifier = Modifier.weight(1f))
+                    QuietButton("Cancel", color = Tone.nowDeep) { s.cancelConnect(a.slug) }
                 }
+                connected == true -> {
+                    Text("Connected", color = Tone.leaf, style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
+                    QuietButton("Disconnect") { s.disconnectApp(a.slug) }
+                }
+                else -> SoftButton("Connect", Icons.Rounded.Link, enabled = connected != null) { s.connectApp(a.slug) }
             }
         }
     }

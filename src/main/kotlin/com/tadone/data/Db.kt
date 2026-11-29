@@ -5,69 +5,6 @@ import java.sql.Connection
 import java.sql.DriverManager
 import java.sql.ResultSet
 
-data class Task(
-    val id: Long = 0,
-    val title: String,
-    val notes: String = "",
-    val course: String = "",
-    val dueAt: Long? = null,
-    val done: Boolean = false,
-    val priority: Int = 1,               // 0 low, 1 normal, 2 high
-    val source: String = "local",        // local | classroom
-    val courseId: String? = null,
-    val workId: String? = null,
-    val submissionId: String? = null,
-    val submissionState: String? = null,
-    val link: String? = null,
-    val updatedAt: Long = System.currentTimeMillis(),
-) {
-    val isClassroom get() = source == "classroom"
-}
-
-/** A class or event on the Schedule. Weekly when [days] is set (bit 0 = Monday), otherwise a one-off on [date] (epoch day). */
-data class ScheduleEvent(
-    val id: Long = 0,
-    val title: String,
-    val location: String = "",
-    val days: Int = 0,
-    val date: Long? = null,
-    val startMin: Int = 9 * 60,
-    val endMin: Int = 10 * 60,
-    val color: Int = 0,
-) {
-    fun occursOn(d: java.time.LocalDate): Boolean =
-        if (days != 0) days and (1 shl (d.dayOfWeek.value - 1)) != 0 else date == d.toEpochDay()
-}
-
-data class Note(
-    val id: Long = 0,
-    val title: String = "",
-    val course: String = "",
-    val body: String = "",
-    val quiz: String = "",
-    val updatedAt: Long = System.currentTimeMillis(),
-    /** All text extracted from the files added to this note, kept so the note can be re-structured later. */
-    val source: String = "",
-    /** File names that [source] came from, one per line. */
-    val sourceFiles: String = "",
-)
-
-/** One entry in the Notifications tab. [target] is where clicking it goes, e.g. "task:12", "note:3", "course:abc", "screen:Apps". */
-data class InboxItem(val id: Long = 0, val kind: String, val title: String, val body: String, val target: String? = null,
-                     val createdAt: Long = System.currentTimeMillis(), val read: Boolean = false)
-
-data class Course(val id: String, val name: String, val section: String = "", val room: String = "", val link: String? = null, val modulesFetchedAt: Long? = null)
-data class Topic(val courseId: String, val id: String, val name: String)
-data class Attachment(val title: String, val url: String, val kind: String)
-/** A coursework item (assignment / question) or material inside a course, optionally under a topic (module). */
-data class CourseItem(
-    val courseId: String, val id: String, val kind: String, val topicId: String?, val title: String,
-    val description: String = "", val link: String? = null, val dueAt: Long? = null,
-    val materials: List<Attachment> = emptyList(), val createdAt: String = "",
-)
-
-data class ChatMsg(val id: Long = 0, val taskId: Long?, val role: String, val content: String, val ts: Long = System.currentTimeMillis())
-
 /** Single-file SQLite store under the user's app-data folder. */
 object Db {
     private lateinit var conn: Connection
@@ -131,6 +68,8 @@ object Db {
         // ---- migrations: add columns that older databases don't have yet ----
         addColumn("notes", "source", "TEXT NOT NULL DEFAULT ''")
         addColumn("notes", "source_files", "TEXT NOT NULL DEFAULT ''")
+        addColumn("tasks", "steps", "TEXT NOT NULL DEFAULT ''")
+        addColumn("tasks", "done_at", "INTEGER")
     }
 
     private fun addColumn(table: String, column: String, ddl: String) {
@@ -147,6 +86,7 @@ object Db {
         source = getString("source"), courseId = getString("course_id"), workId = getString("work_id"),
         submissionId = getString("submission_id"), submissionState = getString("submission_state"),
         link = getString("link"), updatedAt = getLong("updated_at"),
+        steps = getString("steps").orEmpty(), doneAt = getLong("done_at").takeUnless { wasNull() },
     )
 
     @Synchronized
@@ -157,16 +97,20 @@ object Db {
     @Synchronized
     fun upsert(t: Task): Long {
         val sql = if (t.id == 0L)
-            "INSERT INTO tasks(title,notes,course,due_at,done,priority,source,course_id,work_id,submission_id,submission_state,link,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)"
+            "INSERT INTO tasks(title,notes,course,due_at,done,priority,source,course_id,work_id,submission_id,submission_state,link,updated_at,steps,done_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)"
         else
-            "UPDATE tasks SET title=?,notes=?,course=?,due_at=?,done=?,priority=?,source=?,course_id=?,work_id=?,submission_id=?,submission_state=?,link=?,updated_at=? WHERE id=?"
+            "UPDATE tasks SET title=?,notes=?,course=?,due_at=?,done=?,priority=?,source=?,course_id=?,work_id=?,submission_id=?,submission_state=?,link=?,updated_at=?,steps=?,done_at=? WHERE id=?"
+        // done_at is stamped the first time a task is marked done and cleared when it's reopened
+        val doneAt = if (t.done) t.doneAt ?: System.currentTimeMillis() else null
         conn.prepareStatement(sql).use { ps ->
             ps.setString(1, t.title); ps.setString(2, t.notes); ps.setString(3, t.course)
             if (t.dueAt == null) ps.setNull(4, java.sql.Types.INTEGER) else ps.setLong(4, t.dueAt)
             ps.setInt(5, if (t.done) 1 else 0); ps.setInt(6, t.priority); ps.setString(7, t.source)
             ps.setString(8, t.courseId); ps.setString(9, t.workId); ps.setString(10, t.submissionId)
             ps.setString(11, t.submissionState); ps.setString(12, t.link); ps.setLong(13, System.currentTimeMillis())
-            if (t.id != 0L) ps.setLong(14, t.id)
+            ps.setString(14, t.steps)
+            if (doneAt == null) ps.setNull(15, java.sql.Types.INTEGER) else ps.setLong(15, doneAt)
+            if (t.id != 0L) ps.setLong(16, t.id)
             ps.executeUpdate()
         }
         return if (t.id != 0L) t.id else conn.createStatement().use { it.executeQuery("SELECT last_insert_rowid()").use { r -> r.next(); r.getLong(1) } }
@@ -437,4 +381,9 @@ object Keys {
     const val CLASSROOM_AUTH_CONFIG = "classroom_auth_config"
     const val DRIVE_AUTH_CONFIG = "drive_auth_config"
     const val LAST_SYNC = "last_sync"
+    const val THEME = "theme"              // Day | Night | Auto
+    const val FOCUS_MIN = "focus_minutes"
+    const val BREAK_MIN = "break_minutes"
+    /** Focused minutes per day are stored as "focus:<epochDay>". */
+    fun focusDay(epochDay: Long) = "focus:$epochDay"
 }

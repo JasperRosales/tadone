@@ -97,6 +97,7 @@ class Assistant(apiKey: String, private val model: String = DEFAULT_MODEL) {
                 appendLine("\nThe student is working on this task right now:")
                 appendLine(describe(focus))
                 if (focus.notes.isNotBlank()) appendLine("Details:\n${focus.notes.take(6000)}")
+                if (focus.steps.isNotBlank()) appendLine("Their checklist:\n${focus.steps.take(2000)}")
             }
         }
         return send(sys, history)
@@ -119,6 +120,23 @@ class Assistant(apiKey: String, private val model: String = DEFAULT_MODEL) {
             title = s("title") ?: text, course = s("course").orEmpty(), notes = s("notes").orEmpty(),
             dueAt = due, priority = s("priority")?.toIntOrNull()?.coerceIn(0, 2) ?: 1,
         )
+    }
+
+    /** Breaks a task into a short checklist (one request). */
+    fun steps(t: Task): List<String> {
+        val sys = """
+            $persona
+            Break the student's task into 3 to 7 short, concrete steps they can tick off, in order.
+            Each step starts with a verb and is under 12 words. Reply with one step per line and nothing else.
+        """.trimIndent()
+        val ask = buildString {
+            appendLine(describe(t))
+            if (t.notes.isNotBlank()) appendLine("Details:\n${t.notes.take(4000)}")
+            if (t.steps.isNotBlank()) appendLine("Steps they already have (don't repeat):\n${t.steps}")
+        }
+        return send(sys, listOf(ChatMsg(taskId = t.id, role = "user", content = ask))).lines()
+            .map { it.trim().replace(Regex("^([-*•]|\\d+[.)]|\\[[ xX]])\\s*"), "").replace("**", "").trim() }
+            .filter { it.isNotBlank() }.take(8)
     }
 
     /** Rewrites raw extracted text as a structured study note (same layout as the local structurer). */

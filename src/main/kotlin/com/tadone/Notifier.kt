@@ -29,7 +29,7 @@ object Notifier {
 
     private val icon: String? by lazy {
         runCatching {
-            val f = File(System.getProperty("java.io.tmpdir"), "tadone-icon.png")
+            val f = File(System.getProperty("java.io.tmpdir"), "tadone-icon-2.png")
             if (!f.exists()) Notifier::class.java.getResourceAsStream("/tadone.png")?.use { i -> f.outputStream().use { i.copyTo(it) } }
             f.takeIf { it.exists() }?.absolutePath
         }.getOrNull()

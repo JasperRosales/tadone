@@ -1,64 +1,81 @@
 package com.tadone.ui
 
-import androidx.compose.animation.core.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Login
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.tadone.AppState
+import androidx.compose.ui.unit.sp
+import com.tadone.*
 import java.io.File
 
 /** First screen for a signed-out user: one sign-in gets the Composio keys so apps work right away. */
 @Composable
 fun SignInScreen(s: AppState) {
     val hasCli = remember { File(System.getProperty("user.home"), ".composio/user_data.json").isFile }
-    val float by rememberInfiniteTransition().animateFloat(-6f, 6f, infiniteRepeatable(tween(2600, easing = FastOutSlowInEasing), RepeatMode.Reverse))
-
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+    Row(Modifier.fillMaxSize().padding(40.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+        Column(Modifier.widthIn(max = 420.dp).padding(end = 56.dp)) {
+            TadoneLockup(64.dp, 50.sp, Tone.ink)
+            Spacer(Modifier.height(14.dp))
+            Text("Your school week in one calm place: tasks, classes, notes and a study helper that knows all of it.",
+                style = MaterialTheme.typography.bodyLarge, color = Tone.inkSoft)
+            Spacer(Modifier.height(22.dp))
+            Feature(Icons.Rounded.WbSunny, Tone.now, "See today at a glance", "Progress, next class and the next deadline.")
+            Feature(Icons.Rounded.School, Tone.leaf, "Google Classroom built in", "Sync coursework, upload files and turn in.")
+            Feature(Icons.Rounded.Quiz, mix(Palette.Amber, Palette.Bark, .5f), "Notes that quiz you", "Import slides or PDFs and practise.")
+        }
         Tilt3D(maxDeg = 3f) {
-            Column(
-                Modifier.width(440.dp).clay(Palette.Paper, 34.dp, 18.dp).padding(horizontal = 36.dp, vertical = 34.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Box(Modifier.size(72.dp).graphicsLayer { rotationY = float * 2; rotationX = float; cameraDistance = 8f * density }
-                    .clay(Palette.Amber, 22.dp, 12.dp), contentAlignment = Alignment.Center) {
-                    Icon(Icons.Rounded.Check, null, tint = Palette.Cream, modifier = Modifier.size(40.dp))
-                }
-                Spacer(Modifier.height(18.dp))
-                Text("Welcome to Tadone", style = MaterialTheme.typography.headlineMedium, color = Palette.Bark, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.height(6.dp))
-                Text("Sign in once and Classroom, Docs, Sheets and your other apps are ready to go.",
-                    color = Palette.Olive, textAlign = TextAlign.Center)
-                Spacer(Modifier.height(26.dp))
-
+            Column(Modifier.width(400.dp).clay(Tone.sheet, 30.dp, 20.dp).padding(horizontal = 30.dp, vertical = 30.dp)) {
+                Text("Sign in", style = MaterialTheme.typography.headlineMedium, color = Tone.ink)
+                Spacer(Modifier.height(4.dp))
+                Text("One sign-in connects Classroom, Drive, Docs and your other apps.", color = Tone.inkSoft, style = MaterialTheme.typography.bodyMedium)
+                Spacer(Modifier.height(22.dp))
                 if (s.signingIn) {
-                    ThinkingDots(Palette.Amber)
-                    Spacer(Modifier.height(10.dp))
-                    Text("Finish signing in in your browser…", color = Palette.Bark, fontWeight = FontWeight.SemiBold)
-                    Text("Tadone will continue automatically.", color = Palette.Bark.copy(.6f), style = MaterialTheme.typography.labelSmall)
-                    Spacer(Modifier.height(14.dp))
-                    ClayButton("Cancel", Icons.Rounded.Close, Palette.Cream, Palette.Bark) { s.cancelSignIn() }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        ThinkingDots()
+                        Spacer(Modifier.width(10.dp))
+                        Column {
+                            Text("Finish signing in in your browser", color = Tone.ink, style = MaterialTheme.typography.titleSmall)
+                            Text("Tadone continues on its own.", color = Tone.inkFaint, style = MaterialTheme.typography.labelMedium)
+                        }
+                    }
+                    Spacer(Modifier.height(16.dp))
+                    SoftButton("Cancel", Icons.Rounded.Close) { s.cancelSignIn() }
                 } else {
-                    ClayButton("Sign in with Google, GitHub or email", Icons.Rounded.Login, modifier = Modifier.fillMaxWidth()) { s.signIn(false) }
+                    ClayButton("Sign in with Google, GitHub or email", Icons.AutoMirrored.Rounded.Login, modifier = Modifier.fillMaxWidth()) { s.signIn(false) }
                     if (hasCli) {
                         Spacer(Modifier.height(10.dp))
-                        ClayButton("Use this computer's Composio login", Icons.Rounded.Terminal, Palette.Olive, modifier = Modifier.fillMaxWidth()) { s.signIn(true) }
+                        SoftButton("Use this computer's Composio login", Icons.Rounded.Terminal, Modifier.fillMaxWidth()) { s.signIn(true) }
                     }
-                    Spacer(Modifier.height(18.dp))
-                    Text("Continue offline", color = Palette.Bark.copy(.7f), fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.pressable { s.useOffline() }.padding(6.dp))
+                    Spacer(Modifier.height(14.dp))
+                    QuietButton("Continue offline", Icons.Rounded.CloudOff, modifier = Modifier.align(Alignment.CenterHorizontally)) { s.useOffline() }
                 }
-                Spacer(Modifier.height(14.dp))
+                Spacer(Modifier.height(16.dp))
                 Text("Accounts are powered by Composio. Your tasks stay on this computer.",
-                    color = Palette.Bark.copy(.5f), style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center)
+                    color = Tone.inkFaint, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
             }
+        }
+    }
+}
+
+@Composable
+private fun Feature(icon: ImageVector, tint: Color, title: String, body: String) {
+    Row(Modifier.padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(38.dp).clay(tint, 12.dp, 4.dp), contentAlignment = Alignment.Center) {
+            Icon(icon, null, tint = if (tint == Tone.now) Tone.onNow else Palette.Cream, modifier = Modifier.size(20.dp))
+        }
+        Spacer(Modifier.width(14.dp))
+        Column {
+            Text(title, color = Tone.ink, style = MaterialTheme.typography.titleSmall)
+            Text(body, color = Tone.inkSoft, style = MaterialTheme.typography.labelMedium)
         }
     }
 }
