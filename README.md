@@ -48,6 +48,10 @@ and `packaging/tadone-logo.svg` from it, so the app, installer and README never 
 
 A project API key can still be pasted under Settings → Advanced.
 
+## Docs
+The [docs folder](docs/README.md) explains [how Tadone was built](docs/development-history.md), session by session,
+along with its [architecture](docs/architecture.md), [design](docs/design.md) and [workflow](docs/workflow.md).
+
 ## Build
 ```bash
 ./gradlew run                 # run locally (JDK 17)
